@@ -2028,6 +2028,24 @@ class rcmail_output_html extends rcmail_output
             $page_header .= $meta;
         }
 
+        // On the login page keep JavaScript off the render-critical path:
+        // move all header scripts (in their original order) to the page bottom,
+        // so first paint waits only for the document and stylesheets.
+        if (($this->env['task'] ?? null) === 'login' && empty($_SESSION['user_id']) && !$this->framed) {
+            $this->script_files['foot'] = array_merge(
+                $this->script_files['head'] ?? [],
+                $this->script_files['head_bottom'] ?? [],
+                $this->script_files['foot'] ?? []
+            );
+            unset($this->script_files['head'], $this->script_files['head_bottom']);
+
+            $inline_head = trim(($this->scripts['head_top'] ?? '') . "\n" . ($this->scripts['head'] ?? ''));
+            if ($inline_head !== '') {
+                $this->scripts['foot'] = $inline_head . "\n" . ($this->scripts['foot'] ?? '');
+            }
+            unset($this->scripts['head_top'], $this->scripts['head']);
+        }
+
         // include scripts into header/footer
         if (!empty($this->script_files['head'])) {
             $page_header .= array_reduce((array) $this->script_files['head'], $merge_script_files);
@@ -2036,7 +2054,9 @@ class rcmail_output_html extends rcmail_output
         $head = $this->scripts['head_top'] ?? '';
         $head .= $this->scripts['head'] ?? '';
 
-        $page_header .= array_reduce((array) $head, $merge_scripts);
+        if (trim($head) !== '') {
+            $page_header .= array_reduce((array) $head, $merge_scripts);
+        }
         $page_header .= $this->header . "\n";
 
         if (!empty($this->script_files['head_bottom'])) {
@@ -2094,9 +2114,10 @@ class rcmail_output_html extends rcmail_output
         }
 
         // add css files in head, before scripts, for speed up with parallel downloads
-        if (!empty($this->css_files) && empty($is_empty)
-            && (($pos = stripos($output, '<script ')) || ($pos = stripos($output, '</head>')))
-        ) {
+        $spos = stripos($output, '<script ');
+        $hpos = stripos($output, '</head>');
+        $pos = $spos !== false && ($hpos === false || $spos < $hpos) ? $spos : $hpos;
+        if (!empty($this->css_files) && empty($is_empty) && $pos !== false) {
             $css = '';
             foreach ($this->css_files as $file) {
                 $is_less = substr_compare($file, '.less', -5, 5, true) === 0;
