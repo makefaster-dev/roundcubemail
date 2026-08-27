@@ -127,7 +127,10 @@ composer-update: /tmp/composer.phar
 install-jsdeps: npm-install
 	./bin/install-jsdeps.sh
 
-build: composer-update install-jsdeps css-elastic plugins-build
+compress-assets:
+	./bin/compress-assets.sh
+
+build: composer-update install-jsdeps css-elastic plugins-build compress-assets
 
 plugins-build: plugin-markdown_editor-build
 
