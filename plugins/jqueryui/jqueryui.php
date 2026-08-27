@@ -38,6 +38,12 @@ class jqueryui extends rcube_plugin
             return;
         }
 
+        // signed-out visitors get no jQuery UI widgets, don't make the login
+        // page download the library
+        if ($rcmail->task == 'login' && empty($_SESSION['user_id'])) {
+            return;
+        }
+
         $this->load_config();
 
         // include UI scripts
